@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Crawler Results</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --primary-hover: #0056b3;
+            --secondary-color: #28a745;
+            --secondary-hover: #218838;
+            --background-color: #f8f9fa;
+            --card-background: #ffffff;
+            --text-color: #343a40;
+            --text-muted: #6c757d;
+            --border-color: #dee2e6;
+            --shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+            --star-color: #f89406;
+            --new-badge: #dc3545;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.6;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #212529;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+        }
+
+        .controls-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .fetch-controls, .filter-controls, .view-controls {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        select, button, input {
+            padding: 0.75rem 1.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 1rem;
+            font-weight: 500;
+            height: 50px;
+            box-sizing: border-box;
+        }
+
+        select {
+            min-width: 300px;
+        }
+
+        input[type="search"] {
+            min-width: 250px;
+        }
+
+        button {
+            cursor: pointer;
+            transition: background-color 0.2s, border-color 0.2s;
+        }
+
+        #fetch-button {
+            background-color: var(--secondary-color);
+            color: white;
+            border-color: var(--secondary-color);
+        }
+
+        #fetch-button:hover:not(:disabled) {
+            background-color: var(--secondary-hover);
+        }
+
+        .action-button {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+
+        .action-button:hover:not(:disabled) {
+            background-color: var(--primary-hover);
+        }
+
+        button:disabled {
+            background-color: #aab8c5;
+            border-color: #aab8c5;
+            color: #e9ecef;
+            cursor: not-allowed;
+        }
+
+        .view-toggle {
+            background-color: #6c757d;
+            color: white;
+        }
+
+        .view-toggle.active {
+            background-color: var(--primary-color);
+        }
+
+        .stats-bar {
+            background-color: var(--card-background);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow);
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        .stat-label {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1.5rem;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .content-list {
+            max-width: 1000px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .content-card {
+            background-color: var(--card-background);
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.2s, box-shadow 0.2s;
+            position: relative;
+        }
+
+        .content-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        .content-card.list-view {
+            flex-direction: row;
+            height: auto;
+        }
+
+        .content-card.list-view .content-body {
+            flex: 1;
+            padding: 1rem;
+        }
+
+        .content-card.list-view .content-preview {
+            max-height: none;
+            overflow: visible;
+        }
+
+        .content-preview {
+            padding: 1rem;
+            max-height: 300px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .content-preview img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 4px;
+            margin-bottom: 0.5rem;
+        }
+
+        .content-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin: 0 0 0.5rem 0;
+            line-height: 1.4;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .content-title a {
+            text-decoration: none;
+            color: var(--primary-color);
+        }
+
+        .content-title a:hover {
+            text-decoration: underline;
+        }
+
+        .content-snippet {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            line-height: 1.5;
+            margin-bottom: 1rem;
+        }
+
+        .content-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .price-display {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: var(--secondary-color);
+        }
+
+        .rating-display {
+            color: var(--star-color);
+            font-size: 1.1rem;
+        }
+
+        .content-footer {
+            margin-top: auto;
+            padding: 0.75rem 1rem;
+            background-color: #f8f9fa;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .source-url {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .source-url:hover {
+            text-decoration: underline;
+        }
+
+        .message-box {
+            text-align: center;
+            font-size: 1.2rem;
+            padding: 4rem;
+            color: var(--text-muted);
+            grid-column: 1 / -1;
+        }
+
+        .expand-toggle {
+            background: none;
+            border: none;
+            color: var(--primary-color);
+            cursor: pointer;
+            padding: 0.5rem;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+
+        .content-expanded .content-preview {
+            max-height: none;
+        }
+
+        .fade-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 30px;
+            background: linear-gradient(transparent, var(--card-background));
+            pointer-events: none;
+        }
+
+        .content-expanded .fade-overlay {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .controls-container {
+                padding: 0 1rem;
+            }
+
+            .fetch-controls, .filter-controls, .view-controls {
+                flex-direction: column;
+                width: 100%;
+            }
+
+            select, button, input {
+                width: 100%;
+                min-width: auto;
+            }
+
+            .content-grid {
+                grid-template-columns: 1fr;
+                padding: 0 1rem;
+            }
+
+            .stats-bar {
+                flex-direction: column;
+                gap: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1 id="website-title">Web Crawler Results</h1>
+    <div class="subtitle">View and explore crawled content from your monitored websites</div>
+</header>
+
+<div class="controls-container">
+    <div class="fetch-controls">
+        <select id="website-select" disabled>
+            <option value="">Loading websites...</option>
+        </select>
+        <button id="fetch-button" disabled>Fetch Data</button>
+        <input type="search" id="search-input" placeholder="Search content..." disabled>
+    </div>
+
+    <div class="view-controls">
+        <button id="view-grid" class="view-toggle active">Grid View</button>
+        <button id="view-list" class="view-toggle">List View</button>
+    </div>
+
+    <div class="filter-controls">
+        <button id="sort-title" class="action-button" disabled>Sort by Title</button>
+        <button id="sort-price-asc" class="action-button" disabled>Price: Low → High</button>
+        <button id="sort-price-desc" class="action-button" disabled>Price: High → Low</button>
+    </div>
+</div>
+
+<div id="stats-bar" class="stats-bar" style="display: none;">
+    <div class="stat-item">
+        <div class="stat-number" id="total-count">0</div>
+        <div class="stat-label">Total Items</div>
+    </div>
+    <div class="stat-item" id="price-stats" style="display: none;">
+        <div class="stat-number" id="avg-price">$0</div>
+        <div class="stat-label">Avg Price</div>
+    </div>
+</div>
+
+<main>
+    <div id="content-container" class="content-grid">
+        <div class="message-box">
+            Please select a website to view its crawled data.
+        </div>
+    </div>
+</main>
+
+<script>
+    const API_BASE_URL = 'http://localhost:8081/api';
+    let allData = [];
+    let filteredData = [];
+    let currentView = 'grid';
+
+    const container = document.getElementById('content-container');
+    const titleElement = document.getElementById('website-title');
+    const websiteSelect = document.getElementById('website-select');
+    const fetchButton = document.getElementById('fetch-button');
+    const searchInput = document.getElementById('search-input');
+    const statsBar = document.getElementById('stats-bar');
+    const actionButtons = document.querySelectorAll('.action-button');
+
+    // Utility functions
+    function extractPrice(content) {
+        const priceRegex = /[\$£€¥₹][\d,]+\.?\d*/g;
+        const matches = content.match(priceRegex);
+        if (matches) {
+            const numericPrice = parseFloat(matches[0].replace(/[^\d.]/g, ''));
+            return isNaN(numericPrice) ? 0 : numericPrice;
+        }
+        return 0;
+    }
+
+    function extractRating(content) {
+        // Extract star ratings from various formats
+        const starPatterns = [
+            /star-rating\s+(\w+)/i,  // CSS class based
+            /rating[:\s]+(\d\.?\d*)/i,  // Rating: 4.5
+            /(\d\.?\d*)\s*\/\s*5/i,     // 4.5/5
+            /(\d\.?\d*)\s*stars?/i      // 4.5 stars
+        ];
+
+        for (const pattern of starPatterns) {
+            const match = content.match(pattern);
+            if (match) {
+                const ratingMap = { 'One': 1, 'Two': 2, 'Three': 3, 'Four': 4, 'Five': 5 };
+                return ratingMap[match[1]] || parseFloat(match[1]) || 0;
+            }
+        }
+        return 0;
+    }
+
+    function renderStars(rating) {
+        if (!rating || rating === 0) return '';
+        const fullStars = Math.floor(rating);
+        const hasHalfStar = rating % 1 >= 0.5;
+        const emptyStars = 5 - fullStars - (hasHalfStar ? 1 : 0);
+
+        return '★'.repeat(fullStars) +
+            (hasHalfStar ? '☆' : '') +
+            '☆'.repeat(emptyStars);
+    }
+
+    function makeUrlsAbsolute(html, baseUrl) {
+        if (!baseUrl) return html;
+
+        try {
+            const base = new URL(baseUrl);
+            const origin = base.origin;
+            const pathBase = baseUrl.substring(0, baseUrl.lastIndexOf("/") + 1);
+
+            return html
+                .replace(/src="(?!https?:\/\/|data:)([^"]+)"/g, (match, src) => {
+                    if (src.startsWith('/')) return `src="${origin}${src}"`;
+                    if (src.startsWith('../')) return `src="${origin}/${src.replace(/\.\.\//g, '')}"`;
+                    return `src="${pathBase}${src}"`;
+                })
+                .replace(/href="(?!https?:\/\/|#|mailto:)([^"]+)"/g, (match, href) => {
+                    if (href.startsWith('/')) return `href="${origin}${href}"`;
+                    if (href.startsWith('../')) return `href="${origin}/${href.replace(/\.\.\//g, '')}"`;
+                    return `href="${pathBase}${href}"`;
+                });
+        } catch (error) {
+            console.warn('Error making URLs absolute:', error);
+            return html;
+        }
+    }
+
+    function cleanContent(content) {
+        // Remove form elements and buttons that might not work
+        return content
+            .replace(/<form[^>]*>.*?<\/form>/gs, '')
+            .replace(/<button[^>]*>.*?<\/button>/gs, '')
+            .replace(/<input[^>]*>/gs, '')
+            .replace(/onclick="[^"]*"/g, '')
+            .replace(/javascript:[^"']*/g, '#');
+    }
+
+    function extractTextSnippet(html, maxLength = 150) {
+        const textContent = html.replace(/<[^>]*>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        if (textContent.length <= maxLength) return textContent;
+        return textContent.substring(0, maxLength) + '...';
+    }
+
+    function formatCrawlDate(dateArray) {
+        if (!Array.isArray(dateArray) || dateArray.length < 6) return 'Unknown';
+        try {
+            return new Date(dateArray[0], dateArray[1] - 1, dateArray[2],
+                dateArray[3], dateArray[4], dateArray[5])
+                .toLocaleString();
+        } catch {
+            return 'Invalid Date';
+        }
+    }
+
+    function updateStats() {
+        const totalCount = allData.length;
+        const filteredCount = filteredData.length;
+
+        document.getElementById('total-count').textContent = totalCount;
+
+        // Show price stats if any items have prices
+        const itemsWithPrices = filteredData.filter(item => item.price > 0);
+        if (itemsWithPrices.length > 0) {
+            const avgPrice = itemsWithPrices.reduce((sum, item) => sum + item.price, 0) / itemsWithPrices.length;
+            document.getElementById('avg-price').textContent = '$' + avgPrice.toFixed(2);
+            document.getElementById('price-stats').style.display = 'block';
+        } else {
+            document.getElementById('price-stats').style.display = 'none';
+        }
+
+        statsBar.style.display = totalCount > 0 ? 'flex' : 'none';
+    }
+
+    function renderContent() {
+        container.className = currentView === 'grid' ? 'content-grid' : 'content-list';
+        container.innerHTML = '';
+
+        if (filteredData.length === 0) {
+            container.innerHTML = '<div class="message-box">No content found matching your criteria.</div>';
+            return;
+        }
+
+        filteredData.forEach((item, index) => {
+            const card = document.createElement('article');
+            card.className = `content-card ${currentView === 'list' ? 'list-view' : ''}`;
+
+            // Process content
+            let processedContent = cleanContent(item.content);
+            processedContent = makeUrlsAbsolute(processedContent, item.sourceUrl || item.websiteUrl);
+
+            const price = item.price;
+            const rating = item.rating;
+            const snippet = extractTextSnippet(processedContent);
+
+            // Build content meta
+            const metaItems = [];
+            if (price > 0) metaItems.push(`<span class="meta-item price-display">$${price.toFixed(2)}</span>`);
+            if (rating > 0) metaItems.push(`<span class="meta-item rating-display">${renderStars(rating)} (${rating})</span>`);
+
+            card.innerHTML = `
+                <div class="content-preview ${currentView === 'list' ? 'content-body' : ''}" id="preview-${index}">
+                    ${item.title ? `<h3 class="content-title">
+                        ${item.sourceUrl ? `<a href="${item.sourceUrl}" target="_blank" rel="noopener">${item.title}</a>` : item.title}
+                    </h3>` : ''}
+
+                    ${metaItems.length > 0 ? `<div class="content-meta">${metaItems.join('')}</div>` : ''}
+
+                    ${currentView === 'list' ? `<div class="content-snippet">${snippet}</div>` : ''}
+
+                    <div class="rendered-content">
+                        ${processedContent}
+                    </div>
+
+                    ${currentView === 'grid' ? '<div class="fade-overlay"></div>' : ''}
+                </div>
+
+                ${currentView === 'grid' ? `
+                    <button class="expand-toggle" onclick="toggleExpand(${index})">
+                        Show More
+                    </button>
+                ` : ''}
+
+                <footer class="content-footer">
+                    <span>Crawled: ${formatCrawlDate(item.crawledAt)}</span>
+                    ${item.sourceUrl ? `<a href="${item.sourceUrl}" class="source-url" target="_blank" rel="noopener">View Source</a>` : ''}
+                </footer>
+            `;
+
+            container.appendChild(card);
+        });
+
+        updateStats();
+    }
+
+    function toggleExpand(index) {
+        const preview = document.getElementById(`preview-${index}`);
+        const card = preview.closest('.content-card');
+        const button = card.querySelector('.expand-toggle');
+
+        if (card.classList.contains('content-expanded')) {
+            card.classList.remove('content-expanded');
+            button.textContent = 'Show More';
+        } else {
+            card.classList.add('content-expanded');
+            button.textContent = 'Show Less';
+        }
+    }
+
+    function filterAndSearch() {
+        let data = allData;
+
+        const searchTerm = searchInput.value.toLowerCase().trim();
+        if (searchTerm) {
+            data = data.filter(item =>
+                (item.title && item.title.toLowerCase().includes(searchTerm)) ||
+                (item.content && item.content.toLowerCase().includes(searchTerm))
+            );
+        }
+
+        filteredData = data;
+        renderContent();
+    }
+
+    function sortData(sortType) {
+        filteredData.sort((a, b) => {
+            switch (sortType) {
+                case 'title':
+                    return (a.title || '').localeCompare(b.title || '');
+                case 'price-asc':
+                    return a.price - b.price;
+                case 'price-desc':
+                    return b.price - a.price;
+                default:
+                    return 0;
+            }
+        });
+        renderContent();
+    }
+
+    function setActionButtonsState(enabled) {
+        fetchButton.disabled = !enabled;
+        searchInput.disabled = !enabled;
+        actionButtons.forEach(button => button.disabled = !enabled);
+    }
+
+    async function populateWebsiteDropdown() {
+        try {
+            const response = await fetch(`${API_BASE_URL}/websites`);
+            if (!response.ok) throw new Error('Failed to fetch website list');
+
+            const data = await response.json();
+            websiteSelect.innerHTML = '<option value="" disabled selected>-- Select a Website --</option>';
+
+            data.content.forEach(website => {
+                const option = document.createElement('option');
+                option.value = website.id;
+                option.textContent = `${website.name} (ID: ${website.id})`;
+                websiteSelect.appendChild(option);
+            });
+
+            websiteSelect.disabled = false;
+        } catch (error) {
+            console.error('Error loading websites:', error);
+            websiteSelect.innerHTML = `<option value="">Error loading websites</option>`;
+        }
+    }
+
+    async function handleFetch() {
+        const websiteId = websiteSelect.value;
+        if (!websiteId) return;
+
+        container.innerHTML = `<div class="message-box">Fetching data...</div>`;
+        titleElement.textContent = 'Loading...';
+        setActionButtonsState(false);
+        websiteSelect.disabled = true;
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/crawl-data/website/${websiteId}?size=500&sort=id,desc`);
+            if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+
+            const data = await response.json();
+
+            allData = data.content.map(item => ({
+                ...item,
+                price: extractPrice(item.content || ''),
+                rating: extractRating(item.content || '')
+            }));
+
+            filteredData = allData;
+            titleElement.textContent = `${websiteSelect.options[websiteSelect.selectedIndex].text} - Results`;
+
+            renderContent();
+            if (allData.length > 0) setActionButtonsState(true);
+
+        } catch (error) {
+            console.error('Fetch error:', error);
+            container.innerHTML = `<div class="message-box" style="color: #dc3545;"><b>Error:</b> ${error.message}</div>`;
+            titleElement.textContent = 'Error Loading Data';
+        } finally {
+            websiteSelect.disabled = false;
+            fetchButton.disabled = !websiteSelect.value;
+        }
+    }
+
+    // Make toggleExpand globally available
+    window.toggleExpand = toggleExpand;
+
+    // Event Listeners
+    document.addEventListener('DOMContentLoaded', () => {
+        populateWebsiteDropdown();
+
+        websiteSelect.addEventListener('change', () => {
+            const hasSelection = !!websiteSelect.value;
+            fetchButton.disabled = !hasSelection;
+            actionButtons.forEach(button => button.disabled = true);
+            searchInput.disabled = true;
+        });
+
+        fetchButton.addEventListener('click', handleFetch);
+
+        searchInput.addEventListener('input', filterAndSearch);
+
+        // View toggle buttons
+        document.getElementById('view-grid').addEventListener('click', () => {
+            currentView = 'grid';
+            document.getElementById('view-grid').classList.add('active');
+            document.getElementById('view-list').classList.remove('active');
+            renderContent();
+        });
+
+        document.getElementById('view-list').addEventListener('click', () => {
+            currentView = 'list';
+            document.getElementById('view-list').classList.add('active');
+            document.getElementById('view-grid').classList.remove('active');
+            renderContent();
+        });
+
+        // Sort buttons
+        document.getElementById('sort-title').addEventListener('click', () => sortData('title'));
+        document.getElementById('sort-price-asc').addEventListener('click', () => sortData('price-asc'));
+        document.getElementById('sort-price-desc').addEventListener('click', () => sortData('price-desc'));
+    });
+</script>
+</body>
+</html>

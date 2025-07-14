@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: web-crawler
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/webcrawler
+    username: ${DB_USERNAME:webcrawler}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+
+  task:
+    execution:
+      pool:
+        core-size: 8
+        max-size: 16
+        queue-capacity: 100
+    scheduling:
+      pool:
+        size: 8
+
+webcrawler:
+  use-selenium: true
+  selenium:
+    timeout: 30
+    headless: true
+    window-size: "1920,1080"
+  scheduling:
+    enabled: true
+    crawl-interval: "0 */5 * * * *" # Every 5 minutes
+  cleanup:
+    data-retention-days: 30
+
+logging:
+  level:
+    com.webcrawler: DEBUG
+    org.springframework.web: INFO
+    org.hibernate.SQL: DEBUG
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always

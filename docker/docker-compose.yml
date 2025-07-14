@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: webcrawler-postgres
+    environment:
+      POSTGRES_DB: webcrawler
+      POSTGRES_USER: webcrawler
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - webcrawler-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U webcrawler"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: webcrawler-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - webcrawler-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: webcrawler-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - DB_USERNAME=webcrawler
+      - DB_PASSWORD=${DB_PASSWORD}
+      - REDIS_HOST=redis
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/webcrawler
+    ports:
+      - "8081:8080"
+    networks:
+      - webcrawler-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  webcrawler-network:

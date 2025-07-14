@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Crawler Admin</title>
+    <style>
+        :root {
+            --background-color: #212529; --card-background: #343a40; --text-color: #f8f9fa;
+            --text-muted: #adb5bd; --border-color: #495057; --primary-color: #0d6efd;
+            --secondary-color: #6c757d; --success-color: #198754; --danger-color: #dc3545;
+            --warning-color: #ffc107; --info-color: #0dcaf0;
+        }
+        body { font-family: system-ui, sans-serif; background-color: var(--background-color); color: var(--text-color); margin: 0; padding: 2rem; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        h1 { text-align: center; margin-bottom: 2rem; }
+        .main-layout { display: grid; grid-template-columns: 2fr 1fr; gap: 2rem; }
+        .form-container { background-color: var(--card-background); padding: 1.5rem; border-radius: 8px; max-height: 80vh; overflow-y: auto; }
+        .form-container h2 { margin-top: 0; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; color: var(--text-muted); font-weight: 500; }
+        .form-group input, .form-group textarea, .form-group select { width: 100%; background-color: #495057; color: var(--text-color); border: 1px solid var(--border-color); padding: 0.75rem; border-radius: 4px; box-sizing: border-box; }
+        .form-group textarea { resize: vertical; min-height: 80px; }
+        .form-group small { color: var(--text-muted); font-size: 0.85em; margin-top: 0.25rem; display: block; }
+        .headers-section { border: 1px solid var(--border-color); border-radius: 4px; padding: 1rem; margin-top: 0.5rem; }
+        .headers-section h4 { margin: 0 0 1rem 0; color: var(--info-color); font-size: 0.9rem; }
+        .header-row { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center; }
+        .header-row input { flex: 1; }
+        .header-row button { background: var(--danger-color); border: none; color: white; padding: 0.5rem; border-radius: 4px; cursor: pointer; min-width: 35px; }
+        .add-header-btn { background: var(--success-color); border: none; color: white; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; margin-top: 0.5rem; }
+        .preset-buttons { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+        .preset-btn { background: var(--info-color); border: none; color: white; padding: 0.4rem 0.8rem; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
+        .form-actions { display: flex; gap: 1rem; margin-top: 1.5rem; }
+        .btn { padding: 0.75rem 1.5rem; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; transition: opacity 0.2s; }
+        .btn:hover { opacity: 0.85; }
+        .btn-primary { background-color: var(--primary-color); color: white; }
+        .btn-secondary { background-color: var(--secondary-color); color: white; }
+        table { width: 100%; border-collapse: collapse; background-color: var(--card-background); }
+        th, td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--border-color); }
+        th { background-color: #495057; font-weight: 600; }
+        .status-badge { padding: 0.25rem 0.5rem; border-radius: 4px; font-weight: bold; cursor: pointer; text-align: center; min-width: 60px; display: inline-block;}
+        .status-ACTIVE { background-color: var(--success-color); color: white; }
+        .status-INACTIVE { background-color: var(--warning-color); color: #212529; }
+        .action-buttons button { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0.5rem; font-size: 1.2rem; }
+        .action-buttons button:hover { color: var(--text-color); }
+        .toast { position: fixed; bottom: -100px; left: 50%; transform: translateX(-50%); background-color: var(--success-color); color: white; padding: 1rem 2rem; border-radius: 4px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); transition: bottom 0.5s ease-in-out; z-index: 1000;}
+        .toast.show { bottom: 30px; }
+        .toast.error { background-color: var(--danger-color); }
+        .headers-display { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .headers-tooltip { cursor: help; color: var(--info-color); }
+        .json-valid { border-color: var(--success-color); }
+        .json-invalid { border-color: var(--danger-color); }
+        .validation-message { font-size: 0.8rem; margin-top: 0.25rem; }
+        .validation-success { color: var(--success-color); }
+        .validation-error { color: var(--danger-color); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Website Management</h1>
+    <div class="main-layout">
+        <div class="table-container">
+            <table>
+                <thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Last Crawl</th><th>Headers</th><th>Actions</th></tr></thead>
+                <tbody id="website-table-body"></tbody>
+            </table>
+        </div>
+        <div class="form-container">
+            <h2 id="form-title">Add New Website</h2>
+            <form id="website-form">
+                <input type="hidden" id="website-id">
+
+                <div class="form-group">
+                    <label for="name">Name</label>
+                    <input type="text" id="name" required>
+                    <small>Friendly name for this website</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="url">URL</label>
+                    <input type="url" id="url" required>
+                    <small>The URL to crawl</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="cssSelector">CSS Selector</label>
+                    <input type="text" id="cssSelector" required>
+                    <small>CSS selector to find content elements (e.g., .article, .post, .item)</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="crawlIntervalSeconds">Crawl Interval (seconds)</label>
+                    <input type="number" id="crawlIntervalSeconds" min="30" value="3600" required>
+                    <small>Minimum 30 seconds between crawls</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="userAgent">User-Agent</label>
+                    <textarea id="userAgent" rows="2" placeholder="Mozilla/5.0 (compatible; WebCrawler/1.0)"></textarea>
+                    <small>Custom user agent string (optional)</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="headers">Headers & Configuration</label>
+                    <div class="preset-buttons">
+                        <button type="button" class="preset-btn" data-preset="dynamic">Dynamic Content</button>
+                        <button type="button" class="preset-btn" data-preset="infinite-scroll">Infinite Scroll</button>
+                        <button type="button" class="preset-btn" data-preset="load-more">Load More</button>
+                        <button type="button" class="preset-btn" data-preset="spa">SPA</button>
+                        <button type="button" class="preset-btn" data-preset="auth">Authorization</button>
+                    </div>
+
+                    <div class="headers-section">
+                        <h4>🔧 Quick Setup (Key-Value pairs)</h4>
+                        <div id="headers-builder"></div>
+                        <button type="button" class="add-header-btn" id="add-header">+ Add Header</button>
+                    </div>
+
+                    <textarea id="headers" rows="4" placeholder='{"dynamic": true, "infiniteScroll": false}'></textarea>
+                    <div id="json-validation" class="validation-message"></div>
+                    <small>
+                        JSON configuration for crawling behavior:<br>
+                        • <code>"dynamic": true</code> - Use Selenium for JavaScript content<br>
+                        • <code>"infiniteScroll": true</code> - Handle infinite scroll<br>
+                        • <code>"loadMore": true</code> - Click load more buttons<br>
+                        • <code>"Authorization": "Bearer token"</code> - Add auth headers
+                    </small>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary" id="form-submit-btn">Add Website</button>
+                    <button type="button" class="btn btn-secondary" id="form-cancel-btn">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+    const API_BASE_URL = 'http://localhost:8081/api';
+    const form = document.getElementById('website-form');
+    const tableBody = document.getElementById('website-table-body');
+    const formTitle = document.getElementById('form-title');
+    const formSubmitBtn = document.getElementById('form-submit-btn');
+    const formIdInput = document.getElementById('website-id');
+    const headersTextarea = document.getElementById('headers');
+    const headersBuilder = document.getElementById('headers-builder');
+    const jsonValidation = document.getElementById('json-validation');
+
+    // Header presets
+    const PRESETS = {
+        'dynamic': { "dynamic": true, "useSelenium": true },
+        'infinite-scroll': { "dynamic": true, "infiniteScroll": true, "useSelenium": true },
+        'load-more': { "dynamic": true, "loadMore": true, "useSelenium": true },
+        'spa': { "dynamic": true, "spa": true, "useSelenium": true, "waitTime": 3000 },
+        'auth': { "Authorization": "Bearer YOUR_TOKEN_HERE", "X-API-Key": "YOUR_API_KEY" }
+    };
+
+    const formatDate = (dateInput) => {
+        if (!dateInput) return 'Never';
+        try {
+            if (Array.isArray(dateInput)) {
+                return new Date(dateInput[0], dateInput[1] - 1, dateInput[2], dateInput[3], dateInput[4], dateInput[5]).toLocaleString();
+            }
+            return new Date(dateInput).toLocaleString();
+        } catch {
+            return 'Invalid Date';
+        }
+    };
+
+    const formatHeaders = (headers) => {
+        if (!headers) return '-';
+        try {
+            const parsed = typeof headers === 'string' ? JSON.parse(headers) : headers;
+            const keys = Object.keys(parsed);
+            if (keys.length === 0) return '-';
+            if (keys.length <= 2) return keys.join(', ');
+            return `${keys.slice(0, 2).join(', ')}... (+${keys.length - 2})`;
+        } catch {
+            return 'Invalid JSON';
+        }
+    };
+
+    const validateJSON = (jsonString) => {
+        if (!jsonString.trim()) {
+            jsonValidation.textContent = '';
+            headersTextarea.className = headersTextarea.className.replace(/json-(valid|invalid)/, '');
+            return true;
+        }
+
+        try {
+            JSON.parse(jsonString);
+            jsonValidation.textContent = '✓ Valid JSON';
+            jsonValidation.className = 'validation-message validation-success';
+            headersTextarea.className = headersTextarea.className.replace(/json-invalid/, '') + ' json-valid';
+            return true;
+        } catch (e) {
+            jsonValidation.textContent = `✗ Invalid JSON: ${e.message}`;
+            jsonValidation.className = 'validation-message validation-error';
+            headersTextarea.className = headersTextarea.className.replace(/json-valid/, '') + ' json-invalid';
+            return false;
+        }
+    };
+
+    const updateHeadersFromBuilder = () => {
+        const headers = {};
+        const rows = headersBuilder.querySelectorAll('.header-row');
+
+        rows.forEach(row => {
+            const key = row.querySelector('.header-key').value.trim();
+            const value = row.querySelector('.header-value').value.trim();
+            if (key && value) {
+                // Try to parse value as JSON, otherwise treat as string
+                try {
+                    headers[key] = JSON.parse(value);
+                } catch {
+                    headers[key] = value;
+                }
+            }
+        });
+
+        headersTextarea.value = Object.keys(headers).length > 0 ? JSON.stringify(headers, null, 2) : '';
+        validateJSON(headersTextarea.value);
+    };
+
+    const updateBuilderFromHeaders = () => {
+        headersBuilder.innerHTML = '';
+
+        try {
+            const headers = headersTextarea.value.trim() ? JSON.parse(headersTextarea.value) : {};
+
+            Object.entries(headers).forEach(([key, value]) => {
+                addHeaderRow(key, typeof value === 'string' ? value : JSON.stringify(value));
+            });
+
+            if (Object.keys(headers).length === 0) {
+                addHeaderRow('', '');
+            }
+        } catch {
+            addHeaderRow('', '');
+        }
+    };
+
+    const addHeaderRow = (key = '', value = '') => {
+        const row = document.createElement('div');
+        row.className = 'header-row';
+        row.innerHTML = `
+            <input type="text" placeholder="Key (e.g., dynamic)" class="header-key" value="${key}">
+            <input type="text" placeholder="Value (e.g., true)" class="header-value" value="${value}">
+            <button type="button" onclick="this.parentElement.remove(); updateHeadersFromBuilder();">×</button>
+        `;
+
+        row.querySelector('.header-key').addEventListener('input', updateHeadersFromBuilder);
+        row.querySelector('.header-value').addEventListener('input', updateHeadersFromBuilder);
+
+        headersBuilder.appendChild(row);
+    };
+
+    const renderTable = (websites) => {
+        tableBody.innerHTML = '';
+        websites.forEach(site => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${site.id}</td>
+                <td>${site.name}</td>
+                <td><span class="status-badge status-${site.status}" data-id="${site.id}" data-current-status="${site.status}">${site.status}</span></td>
+                <td>${formatDate(site.lastCrawlTime)}</td>
+                <td class="headers-display" title="${site.headers || 'No headers'}">${formatHeaders(site.headers)}</td>
+                <td class="action-buttons">
+                    <button title="Edit" data-id="${site.id}">✏️</button>
+                    <button title="Delete" data-id="${site.id}" data-name="${site.name}">🗑️</button>
+                    <button title="Crawl Now" data-id="${site.id}">▶️</button>
+                </td>
+            `;
+            tableBody.appendChild(row);
+        });
+    };
+
+    const apiCall = async (endpoint, method = 'GET', body = null) => {
+        const options = { method, headers: {} };
+        if (body) {
+            options.headers['Content-Type'] = 'application/json';
+            options.body = JSON.stringify(body);
+        }
+        const response = await fetch(`${API_BASE_URL}${endpoint}`, options);
+        if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(errorText || `Request failed with status ${response.status}`);
+        }
+        return response.status === 204 ? null : response.json();
+    };
+
+    const fetchWebsites = async () => {
+        try {
+            const data = await apiCall('/websites?sort=id,asc');
+            renderTable(data.content);
+        } catch (error) {
+            showToast(`Error fetching websites: ${error.message}`, 'error');
+        }
+    };
+
+    const resetForm = () => {
+        form.reset();
+        formIdInput.value = '';
+        formTitle.textContent = 'Add New Website';
+        formSubmitBtn.textContent = 'Add Website';
+        headersTextarea.value = '';
+        headersBuilder.innerHTML = '';
+        addHeaderRow('', '');
+        validateJSON('');
+    };
+
+    const handleFormSubmit = async (e) => {
+        e.preventDefault();
+
+        if (!validateJSON(headersTextarea.value)) {
+            showToast('Please fix the JSON syntax in headers before submitting', 'error');
+            return;
+        }
+
+        const id = formIdInput.value;
+        const websiteDto = {
+            name: document.getElementById('name').value,
+            url: document.getElementById('url').value,
+            cssSelector: document.getElementById('cssSelector').value,
+            crawlIntervalSeconds: parseInt(document.getElementById('crawlIntervalSeconds').value),
+            userAgent: document.getElementById('userAgent').value || null,
+            headers: headersTextarea.value.trim() || null,
+        };
+
+        const endpoint = id ? `/websites/${id}` : '/websites';
+        const method = id ? 'PUT' : 'POST';
+
+        try {
+            await apiCall(endpoint, method, websiteDto);
+            showToast(`Website ${id ? 'updated' : 'created'} successfully!`);
+            resetForm();
+            fetchWebsites();
+        } catch (error) {
+            showToast(`Error: ${error.message}`, 'error');
+        }
+    };
+
+    const handleTableClick = async (e) => {
+        const target = e.target.closest('button, .status-badge');
+        if (!target) return;
+        const id = target.dataset.id;
+
+        if (target.matches('button')) {
+            if (target.title === 'Edit') {
+                const site = await apiCall(`/websites/${id}`);
+                formIdInput.value = site.id;
+                document.getElementById('name').value = site.name;
+                document.getElementById('url').value = site.url;
+                document.getElementById('cssSelector').value = site.cssSelector;
+                document.getElementById('crawlIntervalSeconds').value = site.crawlIntervalSeconds;
+                document.getElementById('userAgent').value = site.userAgent || '';
+                headersTextarea.value = site.headers || '';
+                updateBuilderFromHeaders();
+                validateJSON(headersTextarea.value);
+                formTitle.textContent = `Edit Website #${site.id}`;
+                formSubmitBtn.textContent = 'Update Website';
+            } else if (target.title === 'Delete') {
+                if (confirm(`Are you sure you want to delete "${target.dataset.name}"?`)) {
+                    await apiCall(`/websites/${id}`, 'DELETE');
+                    showToast('Website deleted!');
+                    fetchWebsites();
+                }
+            } else if (target.title === 'Crawl Now') {
+                await apiCall(`/websites/${id}/crawl`, 'POST');
+                showToast(`Crawl triggered for ID ${id}!`);
+            }
+        } else if (target.matches('.status-badge')) {
+            const newStatus = target.dataset.currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+            target.textContent = '...';
+            await apiCall(`/websites/${id}/status?status=${newStatus}`, 'PUT');
+            showToast('Status updated!');
+            fetchWebsites();
+        }
+    };
+
+    const showToast = (message, type = 'success') => {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.className = `toast show ${type === 'error' ? 'error' : ''}`;
+        setTimeout(() => { toast.className = 'toast'; }, 3000);
+    };
+
+    // Event Listeners
+    document.addEventListener('DOMContentLoaded', () => {
+        fetchWebsites();
+        form.addEventListener('submit', handleFormSubmit);
+        document.getElementById('form-cancel-btn').addEventListener('click', resetForm);
+        tableBody.addEventListener('click', handleTableClick);
+
+        // Headers textarea validation
+        headersTextarea.addEventListener('input', (e) => {
+            validateJSON(e.target.value);
+        });
+
+        // Add header button
+        document.getElementById('add-header').addEventListener('click', () => {
+            addHeaderRow('', '');
+        });
+
+        // Preset buttons
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const preset = PRESETS[e.target.dataset.preset];
+                const currentHeaders = headersTextarea.value.trim() ? JSON.parse(headersTextarea.value || '{}') : {};
+                const mergedHeaders = { ...currentHeaders, ...preset };
+                headersTextarea.value = JSON.stringify(mergedHeaders, null, 2);
+                updateBuilderFromHeaders();
+                validateJSON(headersTextarea.value);
+                showToast(`Applied ${e.target.textContent} preset`);
+            });
+        });
+        addHeaderRow('', '');
+    });
+</script>
+</body>
+</html>
