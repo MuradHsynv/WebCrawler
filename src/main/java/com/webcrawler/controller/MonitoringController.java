@@ -37,12 +37,6 @@ public class MonitoringController {
         return ResponseEntity.ok(stats);
     }
 
-    @GetMapping("/health")
-    public ResponseEntity<Map<String, Object>> getHealthStatus() {
-        Map<String, Object> health = monitoringService.getHealthStatus();
-        return ResponseEntity.ok(health);
-    }
-
     @PostMapping("/start-monitoring")
     public ResponseEntity<String> startMonitoring() {
         monitoringService.startGlobalMonitoring();

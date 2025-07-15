@@ -20,8 +20,7 @@ public class CorsConfig {
 
         corsConfig.setAllowedOrigins(Arrays.asList(
                 "http://localhost:8080",
-                "http://localhost:63342",
-                "null"
+                "http://localhost:63342"
         ));
 
         corsConfig.setAllowedMethods(Arrays.asList("GET", "POST", "DELETE", "PUT"));

@@ -19,19 +19,23 @@ import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
 import org.openqa.selenium.chrome.ChromeOptions;
-import org.openqa.selenium.support.ui.WebDriverWait;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.annotation.PreDestroy;
+import java.net.URI;
 import java.security.MessageDigest;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -45,6 +49,16 @@ public class CrawlingService {
 
     @Value("${webcrawler.use-selenium:false}")
     private boolean useSelenium;
+
+    @Value("${webcrawler.virtual-threads.enabled:true}")
+    private boolean virtualThreadsEnabled;
+
+    private final ExecutorService virtualExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    @PreDestroy
+    public void cleanup() {
+        virtualExecutor.shutdown();
+    }
 
     @Async
     @Transactional
@@ -120,7 +134,6 @@ public class CrawlingService {
         return crawlJobRepository.save(job);
     }
     private List<CrawlData> crawlWithJsoup(Website website) throws Exception {
-        List<CrawlData> results = new ArrayList<>();
 
         Document doc = Jsoup.connect(website.getUrl())
                 .userAgent(website.getUserAgent() != null ?
@@ -131,23 +144,75 @@ public class CrawlingService {
 
         Elements elements = doc.select(website.getCssSelector());
 
+        List<Future<CrawlData>> futures = new ArrayList<>();
+
         for (Element element : elements) {
-            CrawlData data = new CrawlData();
-            data.setWebsite(website);
-            data.setTitle(element.text());
-            data.setContent(element.html());
-            data.setSourceUrl(element.absUrl("href"));
-            data.setContentHash(generateHash(element.text() + element.html()));
-            results.add(data);
+
+            Future<CrawlData> future = virtualExecutor.submit(() -> {
+                try {
+                    return processElementWithVirtualTread(website, element);
+                } catch (Exception e) {
+                    log.warn(e.getMessage());
+                    return null;
+                }
+            });
+            futures.add(future);
         }
 
+        List<CrawlData> results = new ArrayList<>();
+        for (Future<CrawlData> future : futures) {
+            try {
+                CrawlData data = future.get();
+                if (data != null) {
+                    results.add(data);
+                }
+            } catch (Exception e) {
+                log.warn(e.getMessage());
+            }
+        }
         return results;
     }
 
+    private CrawlData processElementWithVirtualTread(Website website, Element element){
+        CrawlData data = new CrawlData();
+        data.setWebsite(website);
+        data.setTitle(element.text());
+        data.setContent(element.html());
+
+        String sourceUrl = element.absUrl("href");
+        data.setSourceUrl(sourceUrl);
+
+        if (sourceUrl != null && !sourceUrl.isEmpty()) {
+            try {
+                Document detailDoc = Jsoup.connect(sourceUrl)
+                        .userAgent("Mozilla/5.0 (compatible; WebCrawler/1.0)")
+                        .timeout(10000)
+                        .get();
+
+                String description = detailDoc.select("meta[name=description]").attr("content");
+                String keywords = detailDoc.select("meta[name=keywords]").attr("content");
+
+                if (!description.isEmpty() || !keywords.isEmpty()) {
+                    String metadata = String.format("{\"description\":\"%s\",\"keywords\":\"%s\"}",
+                            description.replace("\"", "\\\""),
+                            keywords.replace("\"", "\\\""));
+                    data.setMetadata(metadata);
+                }
+
+            } catch (Exception e) {
+                log.debug("Could not fetch details for URL: {} - {}", sourceUrl, e.getMessage());
+            }
+        }
+        String normalizedUrl = normalizeUrl(sourceUrl);
+        data.setContentHash(generateHash(element.text(), normalizedUrl, element.html()));
+
+        return data;
+    }
+
     private List<CrawlData> crawlWithSelenium(Website website) throws Exception {
-        List<CrawlData> results = new ArrayList<>();
 
         ChromeOptions options = new ChromeOptions();
+
         options.addArguments("--headless");
         options.addArguments("--no-sandbox");
         options.addArguments("--disable-dev-shm-usage");
@@ -155,40 +220,138 @@ public class CrawlingService {
         options.addArguments("--window-size=1920,1080");
 
         WebDriver driver = new ChromeDriver(options);
+        List<CrawlData> results = new ArrayList<>();
 
         try {
             driver.get(website.getUrl());
-
             Thread.sleep(2000);
 
             List<WebElement> elements = driver.findElements(By.cssSelector(website.getCssSelector()));
-
+            List<ElementData> elementDataList = new ArrayList<>();
             for (WebElement element : elements) {
-                CrawlData data = new CrawlData();
-                data.setWebsite(website);
-                data.setTitle(element.getText());
-                data.setContent(element.getAttribute("innerHTML"));
-
-                String href = element.getAttribute("href");
-                if (href != null && !href.isEmpty()) {
-                    data.setSourceUrl(href);
+                try {
+                    ElementData elementData = new ElementData(
+                            element.getText(),
+                            element.getAttribute("innerHTML"),
+                            element.getAttribute("href")
+                    );
+                    elementDataList.add(elementData);
+                } catch (Exception e) {
+                    log.warn(e.getMessage());
                 }
-
-                data.setContentHash(generateHash(element.getText() + element.getAttribute("innerHTML")));
-                results.add(data);
+            }
+            List<Future<CrawlData>> futures = new ArrayList<>();
+            for (ElementData elementData : elementDataList) {
+                Future<CrawlData> future = virtualExecutor.submit(() -> processSeleniumElementData(website, elementData));
+                futures.add(future);
             }
 
+            for (Future<CrawlData> future : futures) {
+                try {
+                    CrawlData data = future.get();
+                    if (data != null) {
+                        results.add(data);
+                    }
+                } catch (Exception e) {
+                    log.warn(e.getMessage());
+                }
+            }
         } finally {
             driver.quit();
         }
-
         return results;
     }
+    private static class ElementData {
+        final String text;
+        final String innerHTML;
+        final String href;
 
-    private String generateHash(String content) {
+        ElementData(String text, String innerHTML, String href) {
+            this.text = text;
+            this.innerHTML = innerHTML;
+            this.href = href;
+        }
+    }
+
+    private CrawlData processSeleniumElementData(Website website, ElementData elementData) {
+        CrawlData data = new CrawlData();
+        data.setWebsite(website);
+        data.setTitle(elementData.text);
+        data.setContent(elementData.innerHTML);
+        data.setSourceUrl(elementData.href);
+
+        String normalizedUrl = normalizeUrl(elementData.href);
+        data.setContentHash(generateHash(elementData.text, normalizedUrl, elementData.innerHTML));
+
+        return data;
+    }
+
+    private String normalizeUrl(String url) {
+        if (url == null || url.isEmpty()) {
+            return "";
+        }
+
         try {
+            if (url.contains("amazon.com")) {
+                Pattern amazonPattern = Pattern.compile("https?://[^/]*amazon\\.[^/]*/(?:dp|gp/product)/([A-Z0-9]{10})");
+                Matcher matcher = amazonPattern.matcher(url);
+                if (matcher.find()) {
+                    return "https://amazon.com/dp/" + matcher.group(1);
+                }
+            }
+
+            URI uri = new URI(url);
+            String baseUrl = uri.getScheme() + "://" + uri.getHost() + uri.getPath();
+
+            String query = uri.getQuery();
+            if (query != null) {
+                String[] params = query.split("&");
+                StringBuilder cleanQuery = new StringBuilder();
+
+                for (String param : params) {
+                    String[] keyValue = param.split("=", 2);
+                    if (keyValue.length == 2) {
+                        String key = keyValue[0].toLowerCase();
+
+                        if (!isTrackingParameter(key)) {
+                            if (cleanQuery.length() > 0) {
+                                cleanQuery.append("&");
+                            }
+                            cleanQuery.append(param);
+                        }
+                    }
+                }
+
+                if (cleanQuery.length() > 0) {
+                    baseUrl += "?" + cleanQuery.toString();
+                }
+            }
+
+            return baseUrl;
+
+        } catch (Exception e) {
+            log.warn("Failed to normalize URL: {}", url, e);
+            return url;
+        }
+    }
+
+    private boolean isTrackingParameter(String param) {
+        return param.equals("ref") || param.equals("dib") || param.equals("dib_tag") ||
+                param.equals("qid") || param.equals("sr") || param.equals("utm_source") ||
+                param.equals("utm_medium") || param.equals("utm_campaign") ||
+                param.equals("utm_content") || param.equals("utm_term") ||
+                param.equals("gclid") || param.equals("fbclid") ||
+                param.equals("_ga") || param.equals("_gac");
+    }
+
+    private String generateHash(String title, String sourceUrl, String content) {
+        try {
+            String combined = (sourceUrl != null ? sourceUrl : "") +
+                    (title != null ? title : "") +
+                    (content != null ? content : "");
+
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] hash = md.digest(content.getBytes());
+            byte[] hash = md.digest(combined.getBytes());
             StringBuilder hexString = new StringBuilder();
             for (byte b : hash) {
                 String hex = Integer.toHexString(0xff & b);
@@ -202,4 +365,6 @@ public class CrawlingService {
             throw new CrawlingException("Failed to generate hash", e);
         }
     }
+
 }
+

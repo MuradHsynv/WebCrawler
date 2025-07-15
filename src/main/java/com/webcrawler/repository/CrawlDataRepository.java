@@ -27,4 +27,6 @@ public interface CrawlDataRepository extends JpaRepository<CrawlData, Long> {
     List<CrawlData> findNewItems(Pageable pageable);
 
     void deleteByWebsiteAndCrawledAtBefore(Website website, LocalDateTime cutoff);
+
+    Optional<CrawlData> findBySourceUrl(String sourceUrl);
 }

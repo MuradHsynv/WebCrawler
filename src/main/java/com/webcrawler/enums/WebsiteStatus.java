@@ -1,5 +1,5 @@
 package com.webcrawler.enums;
 
 public enum WebsiteStatus {
-    ACTIVE, INACTIVE, ERROR, MAINTENANCE
+    ACTIVE, INACTIVE, ERROR
 }

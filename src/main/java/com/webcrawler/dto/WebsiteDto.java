@@ -39,7 +39,6 @@ public class WebsiteDto {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    // Statistics
     private Long totalCrawlCount;
     private Long totalDataCount;
     private Double averageExecutionTime;

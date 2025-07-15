@@ -51,15 +51,4 @@ public class CrawlScheduler {
 
         return LocalDateTime.now().isAfter(nextCrawlTime);
     }
-
-    @Scheduled(fixedRate = 3600000)
-    public void cleanupStaleJobs() {
-        log.debug("Starting cleanup of stale jobs");
-
-        try {
-            LocalDateTime staleThreshold = LocalDateTime.now().minusHours(2);
-        } catch (Exception e) {
-            log.error("Error during stale job cleanup", e);
-        }
-    }
 }

@@ -29,6 +29,9 @@ spring:
         size: 8
 
 webcrawler:
+  virtual-threads:
+    enabled: true
+    max-concurrent-pages: 50
   use-selenium: true
   selenium:
     timeout: 30
