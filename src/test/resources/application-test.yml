@@ -20,8 +20,7 @@ spring:
       port: 6370  # Different port for testing
 
 webcrawler:
-  selenium:
-    use-selenium: false  # Use JSoup for tests
+  use-selenium: false  # Use JSoup for tests
   scheduling:
     enabled: false  # Disable scheduling in tests
 
